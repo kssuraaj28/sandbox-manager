@@ -29,16 +29,10 @@ def compile_to_macos_sb(_cfg: SandboxCfg) -> str:
 (import "system.sb") ; Some Macos stuff sb = seatbelt
 
 (allow file-read* (literal "{cwd.shlex_quote()}")) 
-; (allow file-read* (literal "/private/var/folders/xh/hvhmy30j1zl74bhzssdxmlj00000gs/T/tmp0u96yp8h/mitm-cert.pem"))
 
 (allow network-outbound (remote ip "localhost:8080"))
 
-(allow file-ioctl  ;Otherwise, the terminal gets cooked
-    (regex #"^/dev/ttys[0-9]+$"))
 
-; Trying to get it to log in
-(allow mach-lookup (global-name "com.apple.SecurityServer"))
-; local is only for file paths. global-name is something else
 
 (allow process-fork)
 (allow process-exec (with no-sandbox) (literal "/usr/bin/security"))
@@ -55,6 +49,13 @@ def compile_to_macos_sb(_cfg: SandboxCfg) -> str:
 (allow file-read* (subpath "/sbin"))
 
 
+(allow file-ioctl  ;Otherwise, the terminal gets cooked
+    (regex #"^/dev/ttys[0-9]+$"))
+; Trying to get it to log in
+(allow mach-lookup (global-name "com.apple.SecurityServer"))
+
+
+; local is only for file paths. global-name is something else
 (allow file-read* (literal "/Users/sunny/Repos/you-are-my-sunshine/bash_norc")) 
 
 ; (allow file-read-metadata (subpath "/"))  ; For some realpath thing
