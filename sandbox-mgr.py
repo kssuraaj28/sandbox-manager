@@ -1,33 +1,35 @@
 #!/usr/bin/env -S uv run
-
-
-
 import os
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Never
 
 
+@dataclass(frozen=True)
+class ResolvedPath:
+    content: Path
+    def __init__(self, path: str | Path):
+        object.__setattr__(self, "content", Path(path).resolve())
+
+    def shlex_quote(self):
+        import shlex
+        return shlex.quote(str(self.content))
+
 @dataclass(frozen= True)
 class SandboxCfg:
-    ...
+    cmd_path : ResolvedPath
+    custom_macos_sb: str # A crutch for now.
 
 
 def compile_to_macos_sb(_cfg: SandboxCfg) -> str:
-    return '''
+    cwd = ResolvedPath(Path.cwd())
+    return f'''
 (version 1)
 (deny default) ; Deny everything
 (import "system.sb") ; Some Macos stuff sb = seatbelt
 
-; literal | regex | subpath
-(allow process-exec (literal "/Users/sunny/.local/share/claude/versions/2.1.358")) ; Allow to run the current command
-; Scratchpad.. Maybe control this too.. Maybe make it a regex of things starting with claude
-(allow file* (subpath "/private/tmp/claude-505"))
-(allow file* (subpath "/Users/sunny/Misc/claude-cfg/main"))
-
-; I'm curious how claude gets to know the path.
-; In any case, claude fails without this
-(allow file-read* (literal "/private/var/folders/xh/hvhmy30j1zl74bhzssdxmlj00000gs/T/tmp.VulxFVwRQO")) 
-(allow file-read* (literal "/private/var/folders/xh/hvhmy30j1zl74bhzssdxmlj00000gs/T/tmp0u96yp8h/mitm-cert.pem"))
+(allow file-read* (literal "{cwd.shlex_quote()}")) 
+; (allow file-read* (literal "/private/var/folders/xh/hvhmy30j1zl74bhzssdxmlj00000gs/T/tmp0u96yp8h/mitm-cert.pem"))
 
 (allow network-outbound (remote ip "localhost:8080"))
 
@@ -59,7 +61,6 @@ def compile_to_macos_sb(_cfg: SandboxCfg) -> str:
 
 (allow file* (subpath "/private/tmp")) 
 (allow file* (subpath "/private/var/folders/xh/hvhmy30j1zl74bhzssdxmlj00000gs/T/tmp.VulxFVwRQO"))
-(deny file* (literal "/private/var/folders/xh/hvhmy30j1zl74bhzssdxmlj00000gs/T/tmp.VulxFVwRQO/.strict-claude-sb-extra")) 
 '''
 
 
@@ -75,7 +76,7 @@ def exec_cfg(inp: SandboxCfg) -> Never:
 
 
 def main():
-    cfg = SandboxCfg()
+    cfg = SandboxCfg(ResolvedPath("/opt/homebrew/bin/bash"), "")
     exec_cfg(cfg)
 
 
