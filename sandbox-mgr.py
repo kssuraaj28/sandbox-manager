@@ -11,16 +11,17 @@ class ResolvedPath:
     def __init__(self, path: str | Path):
         object.__setattr__(self, "content", Path(path).resolve())
 
-    def shlex_quote(self):
+    def shlex_quote(self) -> str:
         import shlex
         return shlex.quote(str(self.content))
 
 @dataclass(frozen= True)
 class SandboxCfg:
     cmd_path : ResolvedPath
+    cmd_args : tuple[str,...] # TODO, maybe allow more args later (allow_extra args or something) (command line invokation)
     env : dict[str,str]
-    custom_macos_sb: str # A crutch for now.
-
+    macos_sb_escape: str # Sometime, you just need to allow some weird thing
+# TODO: remove the hardcode
 
 def compile_to_macos_sb(_cfg: SandboxCfg) -> str:
     cwd = ResolvedPath(Path.cwd())
@@ -73,12 +74,8 @@ def exec_cfg(inp: SandboxCfg) -> Never:
             "sandbox-exec",
             "-p",
             compile_to_macos_sb(inp),
-            # "/opt/homebrew/bin/bash",
-            # "--norc",
-            # "--noprofile",
-            "/Users/sunny/.local/share/claude/versions/2.1.358",
-            "-p",
-            "hello",
+            inp.cmd_path.shlex_quote(),
+            *inp.cmd_args
         ],
         inp.env,
     )
@@ -100,7 +97,14 @@ def main():
         "CLAUDE_CONFIG_DIR": "/Users/sunny/Misc/claude-cfg/main",
         "CLAUDE_CODE_SHELL": "/Users/sunny/Repos/you-are-my-sunshine/bash_norc",
     }
-    cfg = SandboxCfg(ResolvedPath("/opt/homebrew/bin/bash"), env, "") # TODO: We don't use this
+
+    # TODO: Does sandbox-exec allowing
+    cfg = SandboxCfg(
+        ResolvedPath("/Users/sunny/.local/share/claude/versions/2.1.358"), ('-p', 'hello'),env, '')
+
+    cfg = SandboxCfg(
+        ResolvedPath("/opt/homebrew/bin/bash"), ("--norc", "--noprofile"), env, ""
+    )  
     exec_cfg(cfg)
 
 
