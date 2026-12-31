@@ -68,12 +68,12 @@ def compile_to_macos_sb(_cfg: SandboxCfg) -> str:
 def exec_cfg(inp: SandboxCfg) -> Never:
 
     env = {
-        "COLORTERM": "truecolor",
-        "HOME": "/Users/sunny",
-        "LOGNAME": "sunny",
-        "TERM": "xterm-256color",
+        #"COLORTERM": "truecolor",
+        #"HOME": "/Users/sunny",
+        #"LOGNAME": "sunny",
+        # "TERM": "xterm-256color",
         "USER": "sunny",
-        "PATH": "/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+        # "PATH": "/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
 
         
         "HTTPS_PROXY": "http://127.0.0.1:8080",
