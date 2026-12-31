@@ -2,7 +2,7 @@
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Never
+from typing import Literal, Never
 
 
 @dataclass(frozen=True)
@@ -15,15 +15,33 @@ class ResolvedPath:
         import shlex
         return shlex.quote(str(self.content))
 
+@dataclass(frozen=True)
+class AllowRule:
+    path: ResolvedPath
+    perm: Literal['read', 'read-write']
+    matching: Literal['exact', 'subpath'] # Bad name
+    
+
 @dataclass(frozen= True)
 class SandboxCfg:
     cmd_path : ResolvedPath
     cmd_args : tuple[str,...] # TODO, maybe allow more args later (allow_extra args or something) (command line invokation)
+    allowed : tuple[AllowRule,...]
     env : dict[str,str]
     macos_sb_escape: str # Sometime, you just need to allow some weird thing
 
 def compile_to_macos_sb(cfg: SandboxCfg) -> str:
     cwd = ResolvedPath(Path.cwd())
+
+    allowed_sb_lst :list [str]= []
+    for x in cfg.allowed:
+        rw = 'file-read*' if x.perm == 'read' else 'file*'
+        match = x.matching
+        allowed_sb_lst.append(f'(allow {rw} ({match} "{x.path.shlex_quote()}"))')
+
+    allowed_sb= '\n'.join(allowed_sb_lst)
+
+    # TODO: Handle the current also with this cwd thing
     return f'''
 (version 1)
 (deny default) ; Deny everything
@@ -33,8 +51,9 @@ def compile_to_macos_sb(cfg: SandboxCfg) -> str:
 (allow process-fork)
 (allow process-exec)
 
-(allow file-read* (literal "{cwd.shlex_quote()}")) 
+(allow file-read* (literal "{cwd.shlex_quote()}"))  ;
 
+{allowed_sb}
 
 {cfg.macos_sb_escape}
 '''
@@ -77,21 +96,9 @@ def main():
         "CLAUDE_CODE_SHELL": "/Users/sunny/Repos/you-are-my-sunshine/bash_norc",
     }
 
+#TODO: remove these
     sb_hatch = '''
 (allow network-outbound (remote ip "localhost:8080"))
-
-
-
-(allow file-read* (subpath "/opt/homebrew"))  ; Makes me a little sad
-(allow file-read* (subpath "/opt/homebrew/bin"))
-(allow file-read* (subpath "/opt/homebrew/sbin"))
-(allow file-read* (subpath "/usr/local/bin"))
-(allow file-read* (subpath "/usr/bin"))
-(allow file-read* (subpath "/bin"))
-(allow file-read* (subpath "/usr/sbin"))
-(allow file-read* (subpath "/sbin"))
-
-
 
 
 ; local is only for file paths. global-name is something else
@@ -109,16 +116,32 @@ def main():
 (allow mach-lookup (global-name "com.apple.SecurityServer"))
 ; (allow file-read-metadata (subpath "/"))  ; For some realpath thing
 '''
-    # TODO: Does sandbox-exec allowing
+
+    allows = (
+        AllowRule(ResolvedPath("/opt/homebrew"), "read", "subpath"),
+        AllowRule(ResolvedPath("/opt/homebrew/bin"), "read", "subpath"),
+        AllowRule(ResolvedPath("/opt/homebrew/sbin"), "read", "subpath"),
+        AllowRule(ResolvedPath("/usr/local/bin"), "read", "subpath"),
+        AllowRule(ResolvedPath("/usr/bin"), "read", "subpath"),
+        AllowRule(ResolvedPath("/bin"), "read", "subpath"),
+        AllowRule(ResolvedPath("/usr/sbin"), "read", "subpath"),
+        AllowRule(ResolvedPath("/sbin"), "read", "subpath"),
+    )
+
     cfg = SandboxCfg(
         ResolvedPath("/Users/sunny/.local/share/claude/versions/2.1.358"),
         ("-p", "hello"),
+        allows,
         env,
         sb_hatch,
     )
 
     cfg = SandboxCfg(
-        ResolvedPath("/opt/homebrew/bin/bash"), ("--norc", "--noprofile"), env, sb_hatch
+        ResolvedPath("/opt/homebrew/bin/bash"),
+        ("--norc", "--noprofile"),
+        allows,
+        env,
+        sb_hatch,
     )
     exec_cfg(cfg)
 
