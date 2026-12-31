@@ -74,6 +74,8 @@ def exec_cfg(inp: SandboxCfg) -> Never:
         "TERM": "xterm-256color",
         "USER": "sunny",
         "PATH": "/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+
+        
         "HTTPS_PROXY": "http://127.0.0.1:8080",
         "NODE_EXTRA_CA_CERTS": "/private/var/folders/xh/hvhmy30j1zl74bhzssdxmlj00000gs/T/tmpl0n429cv/mitm-cert.pem",
         "CLAUDE_CONFIG_DIR": "/Users/sunny/Misc/claude-cfg/main",
@@ -81,7 +83,17 @@ def exec_cfg(inp: SandboxCfg) -> Never:
     }
     os.execvpe(
         "sandbox-exec",
-        ["sandbox-exec", "-p", compile_to_macos_sb(inp), "/opt/homebrew/bin/bash", '--norc', '--noprofile'],
+        [
+            "sandbox-exec",
+            "-p",
+            compile_to_macos_sb(inp),
+            # "/opt/homebrew/bin/bash",
+            # "--norc",
+            # "--noprofile",
+            "/Users/sunny/.local/share/claude/versions/2.1.358",
+            "-p",
+            "hello",
+        ],
         env,
     )
 
