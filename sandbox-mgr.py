@@ -60,13 +60,24 @@ def compile_to_macos_sb(_cfg: SandboxCfg) -> str:
 (allow file-read-metadata (subpath "/"))  ; For some realpath thing
 
 (allow file* (subpath "/private/tmp")) 
-(allow file* (subpath "/private/var/folders/xh/hvhmy30j1zl74bhzssdxmlj00000gs/T/tmp.VulxFVwRQO"))
+(allow file* (subpath "/private/var/"))
 '''
 
 
 def exec_cfg(inp: SandboxCfg) -> Never:
 
-    env = {'COLORTERM': 'truecolor', 'HOME': '/Users/sunny', 'LOGNAME': 'sunny', 'PWD': '/Users/sunny/Repos/strict-claude', 'SHELL': '/opt/homebrew/bin/bash', 'TERM': 'xterm-256color', 'USER': 'sunny', 'PATH': '/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin', 'HTTPS_PROXY': 'http://127.0.0.1:8080', 'NODE_EXTRA_CA_CERTS': '/private/var/folders/xh/hvhmy30j1zl74bhzssdxmlj00000gs/T/tmpl0n429cv/mitm-cert.pem', 'CLAUDE_CONFIG_DIR': '/Users/sunny/Misc/claude-cfg/main', 'CLAUDE_CODE_SHELL': '/Users/sunny/Repos/you-are-my-sunshine/bash_norc'}
+    env = {
+        "COLORTERM": "truecolor",
+        "HOME": "/Users/sunny",
+        "LOGNAME": "sunny",
+        "TERM": "xterm-256color",
+        "USER": "sunny",
+        "PATH": "/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+        "HTTPS_PROXY": "http://127.0.0.1:8080",
+        "NODE_EXTRA_CA_CERTS": "/private/var/folders/xh/hvhmy30j1zl74bhzssdxmlj00000gs/T/tmpl0n429cv/mitm-cert.pem",
+        "CLAUDE_CONFIG_DIR": "/Users/sunny/Misc/claude-cfg/main",
+        "CLAUDE_CODE_SHELL": "/Users/sunny/Repos/you-are-my-sunshine/bash_norc",
+    }
     os.execvpe(
         "sandbox-exec",
         ["sandbox-exec", "-p", compile_to_macos_sb(inp), "/opt/homebrew/bin/bash", '--norc', '--noprofile'],
@@ -76,7 +87,7 @@ def exec_cfg(inp: SandboxCfg) -> Never:
 
 
 def main():
-    cfg = SandboxCfg(ResolvedPath("/opt/homebrew/bin/bash"), "")
+    cfg = SandboxCfg(ResolvedPath("/opt/homebrew/bin/bash"), "") # TODO: We don't use this
     exec_cfg(cfg)
 
 
