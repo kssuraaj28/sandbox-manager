@@ -29,7 +29,12 @@ def compile_to_macos_sb(cfg: SandboxCfg) -> str:
 (deny default) ; Deny everything
 (import "system.sb") ; Some Macos stuff sb = seatbelt
 
+ ; I don't care about fork bombs for now.. (In the future, we could restrict maybe)
+(allow process-fork)
+(allow process-exec)
+
 (allow file-read* (literal "{cwd.shlex_quote()}")) 
+
 
 {cfg.macos_sb_escape}
 '''
@@ -48,6 +53,12 @@ def exec_cfg(inp: SandboxCfg) -> Never:
         inp.env,
     )
 
+# TODO
+# - A whole bunch of file-read things for bin
+# - env vars. The point is saner defaults. Ideally, also, those sane defaults should make sense
+# Maybe the first version need not have
+# Also, processes seem to be able to probe the existence of directories. (cd xxx might fail or succeed) 
+    # Can we prevent this? or is it something we're stuck with?
 
 
 def main():
@@ -70,11 +81,7 @@ def main():
 (allow network-outbound (remote ip "localhost:8080"))
 
 
-(allow process-fork)
-(allow process-exec (with no-sandbox) (literal "/usr/bin/security"))
 
-
-(allow process-exec) ; Need to allow everything
 (allow file-read* (subpath "/opt/homebrew"))  ; Makes me a little sad
 (allow file-read* (subpath "/opt/homebrew/bin"))
 (allow file-read* (subpath "/opt/homebrew/sbin"))
@@ -85,19 +92,22 @@ def main():
 (allow file-read* (subpath "/sbin"))
 
 
-(allow file-ioctl  ;Otherwise, the terminal gets cooked
-    (regex #"^/dev/ttys[0-9]+$"))
-; Trying to get it to log in
-(allow mach-lookup (global-name "com.apple.SecurityServer"))
 
 
 ; local is only for file paths. global-name is something else
 (allow file-read* (literal "/Users/sunny/Repos/you-are-my-sunshine/bash_norc")) 
 
-; (allow file-read-metadata (subpath "/"))  ; For some realpath thing
 
 (allow file* (subpath "/private/tmp")) 
 (allow file* (subpath "/private/var/"))
+
+(allow process-exec (with no-sandbox) (literal "/usr/bin/security"))
+
+(allow file-ioctl  ;Otherwise, the terminal gets cooked
+    (regex #"^/dev/ttys[0-9]+$"))
+; Trying to get it to log in
+(allow mach-lookup (global-name "com.apple.SecurityServer"))
+; (allow file-read-metadata (subpath "/"))  ; For some realpath thing
 '''
     # TODO: Does sandbox-exec allowing
     cfg = SandboxCfg(
