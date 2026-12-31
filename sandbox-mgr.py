@@ -18,6 +18,7 @@ class ResolvedPath:
 @dataclass(frozen= True)
 class SandboxCfg:
     cmd_path : ResolvedPath
+    env : dict[str,str]
     custom_macos_sb: str # A crutch for now.
 
 
@@ -66,7 +67,25 @@ def compile_to_macos_sb(_cfg: SandboxCfg) -> str:
 
 
 def exec_cfg(inp: SandboxCfg) -> Never:
+    os.execvpe(
+        "sandbox-exec",
+        [
+            "sandbox-exec",
+            "-p",
+            compile_to_macos_sb(inp),
+            # "/opt/homebrew/bin/bash",
+            # "--norc",
+            # "--noprofile",
+            "/Users/sunny/.local/share/claude/versions/2.1.358",
+            "-p",
+            "hello",
+        ],
+        inp.env,
+    )
 
+
+
+def main():
     env = {
         #"COLORTERM": "truecolor",
         #"HOME": "/Users/sunny",
@@ -81,26 +100,7 @@ def exec_cfg(inp: SandboxCfg) -> Never:
         "CLAUDE_CONFIG_DIR": "/Users/sunny/Misc/claude-cfg/main",
         "CLAUDE_CODE_SHELL": "/Users/sunny/Repos/you-are-my-sunshine/bash_norc",
     }
-    os.execvpe(
-        "sandbox-exec",
-        [
-            "sandbox-exec",
-            "-p",
-            compile_to_macos_sb(inp),
-            # "/opt/homebrew/bin/bash",
-            # "--norc",
-            # "--noprofile",
-            "/Users/sunny/.local/share/claude/versions/2.1.358",
-            "-p",
-            "hello",
-        ],
-        env,
-    )
-
-
-
-def main():
-    cfg = SandboxCfg(ResolvedPath("/opt/homebrew/bin/bash"), "") # TODO: We don't use this
+    cfg = SandboxCfg(ResolvedPath("/opt/homebrew/bin/bash"), env, "") # TODO: We don't use this
     exec_cfg(cfg)
 
 
