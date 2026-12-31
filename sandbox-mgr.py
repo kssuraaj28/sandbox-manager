@@ -57,7 +57,7 @@ def compile_to_macos_sb(_cfg: SandboxCfg) -> str:
 
 (allow file-read* (literal "/Users/sunny/Repos/you-are-my-sunshine/bash_norc")) 
 
-(allow file-read-metadata (subpath "/"))  ; For some realpath thing
+; (allow file-read-metadata (subpath "/"))  ; For some realpath thing
 
 (allow file* (subpath "/private/tmp")) 
 (allow file* (subpath "/private/var/"))
