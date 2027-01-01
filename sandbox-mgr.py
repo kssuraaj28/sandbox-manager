@@ -22,7 +22,13 @@ class FsAllowRule:
     matching: Literal['exact', 'subpath'] # Bad name
 
 NetworkAllowRule = tuple[Literal["local_port"], int]
-    
+
+
+
+# You can either pass through or override with something else 
+EnvVal = Literal["passthrough"] | tuple[Literal["override"], str] | tuple[Literal["new"],str]
+Env = dict[str, EnvVal]
+
 
 @dataclass(frozen= True)
 class SandboxCfg:
@@ -30,7 +36,7 @@ class SandboxCfg:
     cmd_args : tuple[str,...] # TODO, maybe allow more args later (allow_extra args or something) (command line invokation)
     fs_allowed : tuple[FsAllowRule,...]
     net_allowed : tuple[NetworkAllowRule,...]
-    env : dict[str,str]
+    env : dict[str,EnvVal]
     macos_sb_escape: str # Sometime, you just need to allow some weird thing
 
 def compile_to_macos_sb(cfg: SandboxCfg) -> str:
@@ -44,8 +50,13 @@ def compile_to_macos_sb(cfg: SandboxCfg) -> str:
         return '\n'.join(allowed_sb_lst)
 
     def network_allow_str():
-        ports = cfg.net_allowed
-        return '(allow network-outbound (remote ip "localhost:8080"))'
+        allowed = cfg.net_allowed
+        net_allow_lst : list[str] = []
+        for i in allowed:
+            match i:
+                case ('local_port', port):
+                    net_allow_lst.append(f'(allow network-outbound (remote ip "localhost:{port}"))')
+        return '\n'.join(net_allow_lst)
 
 
     ret = ''
@@ -66,7 +77,32 @@ def compile_to_macos_sb(cfg: SandboxCfg) -> str:
 
 
 
+def compile_to_env(inp: SandboxCfg) -> dict[str,str]:
+    ret : dict[str,str] = {}
+
+    for k, val in inp.env.items():
+        match val:
+            case "passthrough":
+                os_val =  os.environ.get(k)
+                if os_val is None:
+                    raise RuntimeError(f'{val} requires {k} to be set in the environment')
+                ret[k] = os_val
+
+            case ("override", str):
+                os_val =  os.environ.get(k)
+                if os_val is None:
+                    raise RuntimeError(f'{val} requires {k} to be set in the environment')
+                ret[k] = str
+
+            case ("new", str):
+                os_val =  os.environ.get(k)
+                if os_val is not None:
+                    raise RuntimeError(f'{val} requires {k} to be unset in the environment')
+                ret[k] = str
+    return ret
+
 def exec_cfg(inp: SandboxCfg) -> Never:
+    env =  compile_to_env(inp) # TODO: internal
     os.execvpe(
         "sandbox-exec",
         [
@@ -76,7 +112,7 @@ def exec_cfg(inp: SandboxCfg) -> Never:
             inp.cmd_path.shlex_quote(),
             *inp.cmd_args
         ],
-        inp.env,
+        env,
     )
 
 # TODO
@@ -88,25 +124,24 @@ def exec_cfg(inp: SandboxCfg) -> Never:
 
 
 def main():
-    env = {
-        #"COLORTERM": "truecolor",
-        #"HOME": "/Users/sunny",
-        #"LOGNAME": "sunny",
+    env : Env = {
+        # "COLORTERM": "truecolor",
+        # "HOME": "/Users/sunny",
+        # "LOGNAME": "sunny",
         # "TERM": "xterm-256color",
-        "USER": "sunny",
+        "USER": "passthrough",
         # "PATH": "/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
 
         
-        "HTTPS_PROXY": "http://127.0.0.1:8080",
-        "NODE_EXTRA_CA_CERTS": "/private/var/folders/xh/hvhmy30j1zl74bhzssdxmlj00000gs/T/tmpl0n429cv/mitm-cert.pem",
-        "CLAUDE_CONFIG_DIR": "/Users/sunny/Misc/claude-cfg/main",
-        "CLAUDE_CODE_SHELL": "/Users/sunny/Repos/you-are-my-sunshine/bash_norc",
+        "CLAUDE_CONFIG_DIR": "passthrough",
+        "HTTPS_PROXY": ("new","http://127.0.0.1:8080"),
+        "NODE_EXTRA_CA_CERTS": ("new", "/private/var/folders/xh/hvhmy30j1zl74bhzssdxmlj00000gs/T/tmpl0n429cv/mitm-cert.pem"),
+
+        "CLAUDE_CODE_SHELL": ("new", "/Users/sunny/Repos/you-are-my-sunshine/bash_norc"),
     }
 
 #TODO: remove these
     sb_hatch = '''
-
-
 ; local is only for file paths. global-name is something else
 (allow file-read* (literal "/Users/sunny/Repos/you-are-my-sunshine/bash_norc")) 
 
