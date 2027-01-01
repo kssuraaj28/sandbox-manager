@@ -43,3 +43,5 @@ Then `sandbox_mgr.py claude-lean` will launch claude with `lean` access.
 
 ## TODOs
 - Make it cross-platform (e.g., using `bubblewrap` on Linux).
+- Allow a mode where claude  can set itself up. Also allow clipboard support
+- Add codex. The challenge there is that codex itself uses seatbelt. So it needs to be started with that disabled.
