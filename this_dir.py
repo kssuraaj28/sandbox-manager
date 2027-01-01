@@ -1,3 +1,5 @@
 from pathlib import Path
 
-this_dir = Path(__file__).parent
+from resolved_path import ResolvedPath
+
+this_dir = ResolvedPath(Path(__file__).parent)

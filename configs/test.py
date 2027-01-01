@@ -1,6 +1,13 @@
 from pathlib import Path
 
-from sandbox_mgr import ConfigDict, Env, FsAllowRule, NetworkAllowRule, ResolvedPath, SandboxCfg
+from resolved_path import ResolvedPath
+from sandbox_mgr import (
+    ConfigDict,
+    Env,
+    FsAllowRule,
+    NetworkAllowRule,
+    SandboxCfg,
+)
 
 _env : Env = {
     "USER": "passthrough",

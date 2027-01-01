@@ -3,21 +3,11 @@ import argparse
 import importlib
 import os
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Literal, Never, cast
 
+from resolved_path import ResolvedPath
 from this_dir import this_dir
 
-
-@dataclass(frozen=True)
-class ResolvedPath:
-    content: Path
-    def __init__(self, path: str | Path):
-        object.__setattr__(self, "content", Path(path).resolve())
-
-    def shlex_quote(self) -> str:
-        import shlex
-        return shlex.quote(str(self.content))
 
 @dataclass(frozen=True)
 class FsAllowRule:
@@ -77,6 +67,10 @@ def compile_to_macos_sb(cfg: SandboxCfg) -> str:
 
     ret += cfg.macos_sb_escape + '\n'
 
+    # A negative rule. It seems okay here actually, even though negative rules are sus 
+    # TODO:? We need to test it though
+    # ret += f'(deny file* (subpath "{this_dir.shlex_quote()}"))'
+
     return ret
 
 
@@ -134,7 +128,7 @@ def get_configs() -> ConfigDict:
     Audit those files carefully."""
 
     config_dir = 'configs'
-    config_dir_path = this_dir / config_dir
+    config_dir_path = this_dir.content / config_dir
 
     def modules() -> list[str]:
         ret: list[str] = []
@@ -167,8 +161,6 @@ def main():
     target_cfg = cast(str,args.cfg)
     assert target_cfg in cfgs
     exec_cfg(cfgs[target_cfg])
-
-# TODO prevent access to this folder on ths machine?
 
 if __name__ == '__main__':
     main()
