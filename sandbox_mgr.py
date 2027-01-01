@@ -113,12 +113,6 @@ def exec_cfg(inp: SandboxCfg) -> Never:
         env,
     )
 
-# TODO
-# - A whole bunch of file-read things for bin
-# - env vars. The point is saner defaults. Ideally, also, those sane defaults should make sense
-# Maybe the first version need not have
-# Also, processes seem to be able to probe the existence of directories. (cd xxx might fail or succeed) 
-    # Can we prevent this? or is it something we're stuck with?
 
 ConfigDict = dict[str, SandboxCfg]
 
@@ -167,4 +161,7 @@ if __name__ == '__main__':
 
 # Notes:
 # Looks like the process can still cd probe directory structure (TODO: Is there a setting that disallows this?)
+    # Can we prevent this? or is it something we're stuck with?
 # When a binary is symlinked, you need to give it read access
+# TODO: Send in arguments? 
+# sandbox live log
