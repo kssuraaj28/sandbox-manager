@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Literal, Never, cast
 
 from resolved_path import ResolvedPath
-from this_dir import this_dir
+from this_dir import root_dir
 
 
 @dataclass(frozen=True)
@@ -27,7 +27,6 @@ Env = dict[str, EnvVal]
 @dataclass(frozen= True)
 class SandboxCfg:
     cmd_path : ResolvedPath
-    cmd_args : tuple[str,...] # TODO, maybe allow more args later (allow_extra args or something) (command line invokation)
     fs_allowed : tuple[FsAllowRule,...]
     net_allowed : tuple[NetworkAllowRule,...]
     env : dict[str,EnvVal]
@@ -108,7 +107,6 @@ def exec_cfg(inp: SandboxCfg) -> Never:
             "-p",
             compile_to_macos_sb(inp),
             inp.cmd_path.shlex_quote(),
-            *inp.cmd_args
         ],
         env,
     )
@@ -122,7 +120,7 @@ def get_configs() -> ConfigDict:
     Audit those files carefully."""
 
     config_dir = 'configs'
-    config_dir_path = this_dir.content / config_dir
+    config_dir_path = root_dir.content / config_dir
 
     def modules() -> list[str]:
         ret: list[str] = []

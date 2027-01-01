@@ -1,12 +1,13 @@
 from pathlib import Path
 
-from resolved_path import ResolvedPath, resolved_binpath
+from resolved_path import ResolvedPath
 from sandbox_mgr import (
     ConfigDict,
     Env,
     FsAllowRule,
     SandboxCfg,
 )
+from this_dir import config_dir
 
 _env : Env = {
     "USER": "passthrough",
@@ -27,6 +28,10 @@ _sb_extra = """
 """
 val: ConfigDict = {
     "bash_curdir": SandboxCfg(
-        resolved_binpath('bash'), (), _allows_fs, (), _env, _sb_extra
+        ResolvedPath(config_dir.content / "bin/bash_noinit"),
+        _allows_fs,
+        (),
+        _env,
+        _sb_extra,  # TODO: Why does resolved_binpath not work?
     )
 }
