@@ -15,6 +15,7 @@ _env : Env = {
     "HOME": "passthrough",
     "LOGNAME": "passthrough",
     "TERM": "passthrough",
+    "PATH": "passthrough",
 }
 
 _allows_fs = (
