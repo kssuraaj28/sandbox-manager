@@ -1,8 +1,9 @@
 #!/usr/bin/env -S uv run
+import argparse
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, Never
+from typing import Literal, Never, cast
 
 
 @dataclass(frozen=True)
@@ -129,11 +130,26 @@ def get_configs() -> dict[str, SandboxCfg]:
 
 def main():
     cfgs = get_configs()
-    # TODO: 
-    # list
-    # help
 
-    exec_cfg(cfgs['claude'])
+    parser = argparse.ArgumentParser(description="A sandbox manager for macOS")
+    subparsers = parser.add_subparsers(dest="mgr_cmd", required=True)
+
+    _ = subparsers.add_parser("list", help="List available configurations")
+    exec_parser = subparsers.add_parser("exec", help="Execute configuration")
+    _ = exec_parser.add_argument("cfg", choices=cfgs.keys(), help="The chosen configuration")
+
+    args = parser.parse_args()
+    cmd = cast(Literal['list', 'exec'], args.mgr_cmd)  # cast does nothing at runtime. Just appeasing the typechecker
+
+
+    match cmd:
+        case 'list':
+            print(f'Available configs: {list(cfgs.keys())}')
+
+        case 'exec':
+            target_cfg = cast(str,args.cfg)
+            assert target_cfg in cfgs
+            exec_cfg(cfgs[target_cfg])
 
 # TODO prevent access to this folder on ths machine?
 
