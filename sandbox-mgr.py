@@ -16,47 +16,54 @@ class ResolvedPath:
         return shlex.quote(str(self.content))
 
 @dataclass(frozen=True)
-class AllowRule:
+class FsAllowRule:
     path: ResolvedPath
     perm: Literal['read', 'read-write']
     matching: Literal['exact', 'subpath'] # Bad name
+
+NetworkAllowRule = tuple[Literal["local_port"], int]
     
 
 @dataclass(frozen= True)
 class SandboxCfg:
     cmd_path : ResolvedPath
     cmd_args : tuple[str,...] # TODO, maybe allow more args later (allow_extra args or something) (command line invokation)
-    allowed : tuple[AllowRule,...]
+    fs_allowed : tuple[FsAllowRule,...]
+    net_allowed : tuple[NetworkAllowRule,...]
     env : dict[str,str]
     macos_sb_escape: str # Sometime, you just need to allow some weird thing
 
 def compile_to_macos_sb(cfg: SandboxCfg) -> str:
-    cwd = ResolvedPath(Path.cwd())
 
-    allowed_sb_lst :list [str]= []
-    for x in cfg.allowed:
-        rw = 'file-read*' if x.perm == 'read' else 'file*'
-        match = x.matching
-        allowed_sb_lst.append(f'(allow {rw} ({match} "{x.path.shlex_quote()}"))')
+    def fs_allow_str():
+        allowed_sb_lst :list [str]= []
+        for x in cfg.fs_allowed:
+            rw = 'file-read*' if x.perm == 'read' else 'file*'
+            match = 'literal' if x.matching == "exact" else 'subpath'
+            allowed_sb_lst.append(f'(allow {rw} ({match} "{x.path.shlex_quote()}"))')
+        return '\n'.join(allowed_sb_lst)
 
-    allowed_sb= '\n'.join(allowed_sb_lst)
+    def network_allow_str():
+        ports = cfg.net_allowed
+        return '(allow network-outbound (remote ip "localhost:8080"))'
 
-    # TODO: Handle the current also with this cwd thing
-    return f'''
-(version 1)
-(deny default) ; Deny everything
-(import "system.sb") ; Some Macos stuff sb = seatbelt
 
- ; I don't care about fork bombs for now.. (In the future, we could restrict maybe)
-(allow process-fork)
-(allow process-exec)
+    ret = ''
+    ret += '(version 1)\n' 
+    ret += '(deny default)\n'  # deny everything to start
+    ret += '(import "system.sb")\n'  # some sane macos allow things. sb = seatbelt
 
-(allow file-read* (literal "{cwd.shlex_quote()}"))  ;
+    # I don't care about fork bombs for now
+    ret += '(allow process-fork)\n' 
+    ret += '(allow process-exec)\n' 
 
-{allowed_sb}
+    ret += fs_allow_str() + '\n'
+    ret += network_allow_str() + '\n'
 
-{cfg.macos_sb_escape}
-'''
+    ret += cfg.macos_sb_escape + '\n'
+
+    return ret
+
 
 
 def exec_cfg(inp: SandboxCfg) -> Never:
@@ -98,7 +105,6 @@ def main():
 
 #TODO: remove these
     sb_hatch = '''
-(allow network-outbound (remote ip "localhost:8080"))
 
 
 ; local is only for file paths. global-name is something else
@@ -117,34 +123,46 @@ def main():
 ; (allow file-read-metadata (subpath "/"))  ; For some realpath thing
 '''
 
-    allows = (
-        AllowRule(ResolvedPath("/opt/homebrew"), "read", "subpath"),
-        AllowRule(ResolvedPath("/opt/homebrew/bin"), "read", "subpath"),
-        AllowRule(ResolvedPath("/opt/homebrew/sbin"), "read", "subpath"),
-        AllowRule(ResolvedPath("/usr/local/bin"), "read", "subpath"),
-        AllowRule(ResolvedPath("/usr/bin"), "read", "subpath"),
-        AllowRule(ResolvedPath("/bin"), "read", "subpath"),
-        AllowRule(ResolvedPath("/usr/sbin"), "read", "subpath"),
-        AllowRule(ResolvedPath("/sbin"), "read", "subpath"),
+    allows_fs = (
+        FsAllowRule(ResolvedPath(Path.cwd()), "read", "exact"),
+        FsAllowRule(ResolvedPath("/opt/homebrew"), "read", "subpath"),
+        FsAllowRule(ResolvedPath("/opt/homebrew/bin"), "read", "subpath"),
+        FsAllowRule(ResolvedPath("/opt/homebrew/sbin"), "read", "subpath"),
+        FsAllowRule(ResolvedPath("/usr/local/bin"), "read", "subpath"),
+        FsAllowRule(ResolvedPath("/usr/bin"), "read", "subpath"),
+        FsAllowRule(ResolvedPath("/bin"), "read", "subpath"),
+        FsAllowRule(ResolvedPath("/usr/sbin"), "read", "subpath"),
+        FsAllowRule(ResolvedPath("/sbin"), "read", "subpath"),
     )
 
-    cfg = SandboxCfg(
-        ResolvedPath("/Users/sunny/.local/share/claude/versions/2.1.358"),
-        ("-p", "hello"),
-        allows,
-        env,
-        sb_hatch,
-    )
+    allows_net: tuple[NetworkAllowRule, ...] = (("local_port", 8080),)
 
-    cfg = SandboxCfg(
+
+    tmp = (ResolvedPath("/Users/sunny/.local/share/claude/versions/2.1.358"),
+        ("-p", "hello"))
+
+    tmp = (ResolvedPath("/Users/sunny/.local/bin/claude"),
+        ("-p", "hello"))
+
+    tmp = (
         ResolvedPath("/opt/homebrew/bin/bash"),
         ("--norc", "--noprofile"),
-        allows,
+    )
+
+    cfg = SandboxCfg(
+        *tmp,
+        allows_fs,
+        allows_net,
         env,
         sb_hatch,
     )
+
     exec_cfg(cfg)
 
 
 if __name__ == '__main__':
     main()
+
+# Notes:
+# Looks like the process can still cd probe directory structure (TODO: Is there a setting that disallows this?)
+# When a binary is symlinked, you need to give it read access
