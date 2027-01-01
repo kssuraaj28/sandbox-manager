@@ -123,77 +123,19 @@ def exec_cfg(inp: SandboxCfg) -> Never:
     # Can we prevent this? or is it something we're stuck with?
 
 
+def get_configs() -> dict[str, SandboxCfg]:
+    from configs.test import val  # TODO: This is a hack
+    return val
+
 def main():
-    env : Env = {
-        # "COLORTERM": "truecolor",
-        # "HOME": "/Users/sunny",
-        # "LOGNAME": "sunny",
-        # "TERM": "xterm-256color",
-        "USER": "passthrough",
-        # "PATH": "/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+    cfgs = get_configs()
+    # TODO: 
+    # list
+    # help
 
-        
-        "CLAUDE_CONFIG_DIR": "passthrough",
-        "HTTPS_PROXY": ("new","http://127.0.0.1:8080"),
-        "NODE_EXTRA_CA_CERTS": ("new", "/private/var/folders/xh/hvhmy30j1zl74bhzssdxmlj00000gs/T/tmpl0n429cv/mitm-cert.pem"),
+    exec_cfg(cfgs['claude'])
 
-        "CLAUDE_CODE_SHELL": ("new", "/Users/sunny/Repos/you-are-my-sunshine/bash_norc"),
-    }
-
-#TODO: remove these
-    sb_hatch = '''
-; local is only for file paths. global-name is something else
-(allow file-read* (literal "/Users/sunny/Repos/you-are-my-sunshine/bash_norc")) 
-
-
-(allow file* (subpath "/private/tmp")) 
-(allow file* (subpath "/private/var/"))
-
-(allow process-exec (with no-sandbox) (literal "/usr/bin/security"))
-
-(allow file-ioctl  ;Otherwise, the terminal gets cooked
-    (regex #"^/dev/ttys[0-9]+$"))
-; Trying to get it to log in
-(allow mach-lookup (global-name "com.apple.SecurityServer"))
-; (allow file-read-metadata (subpath "/"))  ; For some realpath thing
-'''
-
-    allows_fs = (
-        FsAllowRule(ResolvedPath(Path.cwd()), "read", "exact"),
-        FsAllowRule(ResolvedPath("/opt/homebrew"), "read", "subpath"),
-        FsAllowRule(ResolvedPath("/opt/homebrew/bin"), "read", "subpath"),
-        FsAllowRule(ResolvedPath("/opt/homebrew/sbin"), "read", "subpath"),
-        FsAllowRule(ResolvedPath("/usr/local/bin"), "read", "subpath"),
-        FsAllowRule(ResolvedPath("/usr/bin"), "read", "subpath"),
-        FsAllowRule(ResolvedPath("/bin"), "read", "subpath"),
-        FsAllowRule(ResolvedPath("/usr/sbin"), "read", "subpath"),
-        FsAllowRule(ResolvedPath("/sbin"), "read", "subpath"),
-    )
-
-    allows_net: tuple[NetworkAllowRule, ...] = (("local_port", 8080),)
-
-
-    tmp = (ResolvedPath("/Users/sunny/.local/share/claude/versions/2.1.358"),
-        ("-p", "hello"))
-
-    tmp = (ResolvedPath("/Users/sunny/.local/bin/claude"),
-        ("-p", "hello"))
-
-    tmp = (
-        ResolvedPath("/opt/homebrew/bin/bash"),
-        ("--norc", "--noprofile"),
-    )
-
-    cfg = SandboxCfg(
-        *tmp,
-        allows_fs,
-        allows_net,
-        env,
-        sb_hatch,
-    )
-
-    exec_cfg(cfg)
-
+# TODO prevent access to this folder on ths machine?
 
 if __name__ == '__main__':
     main()
