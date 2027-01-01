@@ -98,7 +98,7 @@ def compile_to_env(inp: SandboxCfg) -> dict[str,str]:
                 ret[k] = str
     return ret
 
-def exec_cfg(inp: SandboxCfg) -> Never:
+def exec_cfg(inp: SandboxCfg, args: list[str]) -> Never:
     env =  compile_to_env(inp) # TODO: internal
     os.execvpe(
         "sandbox-exec",
@@ -107,6 +107,7 @@ def exec_cfg(inp: SandboxCfg) -> Never:
             "-p",
             compile_to_macos_sb(inp),
             inp.cmd_path.shlex_quote(),
+            *args
         ],
         env,
     )
@@ -147,12 +148,16 @@ def main():
 
     parser = argparse.ArgumentParser(description="A sandbox manager for macOS")
     _ = parser.add_argument("cfg", choices=cfgs.keys(), help="The chosen configuration")
+    _ = parser.add_argument("cfg_args", nargs='*', help="Command-line arguments to the configuration")
+    # It looks like argparse understands the -- protocol as well
 
     args = parser.parse_args()
+    # Use parser.parse_args([ 'a'  .. , ]) to test
 
-    target_cfg = cast(str,args.cfg)
-    assert target_cfg in cfgs
-    exec_cfg(cfgs[target_cfg])
+    target_cfg = cast(str,args.cfg); assert target_cfg in cfgs
+
+    cfg_args = cast(list[str],args.cfg_args)
+    exec_cfg(cfgs[target_cfg], cfg_args)
 
 if __name__ == '__main__':
     main()
