@@ -12,5 +12,34 @@ Executing `./sandbox_mgr.py` will show you your installed configurations.
 Executing `./sandbox_mgr.py bash_curdir` will launch a configuration exposed in
 `sample.py`
 
+## An example extension
+Suppose you wanted to have claude run `lean`. Add something like the following to `configs/claude_lean.py`:
+
+```
+from dataclasses import replace
+from pathlib import Path
+
+from resolved_path import ResolvedPath
+from sandbox_mgr import FsAllowRule
+
+from . import claude
+
+def _main():
+    cfg = claude.val["claude"]
+    allowed_fs = cfg.fs_allowed
+    allowed_fs += (
+        FsAllowRule(ResolvedPath(Path.home() / ".elan"), "read-write", "subpath"),
+        FsAllowRule(ResolvedPath(Path.home() / ".gitconfig"), "read", "subpath"),
+        FsAllowRule(ResolvedPath("/private/etc/ssl"), "read", "subpath"),
+    )
+
+    return replace(cfg, fs_allowed=allowed_fs) #immutable dataclasses
+
+val = {'claude-lean' : _main()}
+
+```
+
+Then `sandbox_mgr.py claude-lean` will launch claude with `lean` access.
+
 ## TODOs
 - Make it cross-platform (e.g., using `bubblewrap` on Linux).
