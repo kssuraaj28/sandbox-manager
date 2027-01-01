@@ -1,3 +1,4 @@
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -11,3 +12,9 @@ class ResolvedPath:
     def shlex_quote(self) -> str:
         import shlex
         return shlex.quote(str(self.content))
+
+def resolved_binpath(inp: str):
+    ret = shutil.which(inp)
+    if ret is None:
+        raise RuntimeError
+    return  ResolvedPath(ret)
