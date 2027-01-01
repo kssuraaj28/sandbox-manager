@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from sandbox_mgr import Env, FsAllowRule, NetworkAllowRule, ResolvedPath, SandboxCfg
+from sandbox_mgr import ConfigDict, Env, FsAllowRule, NetworkAllowRule, ResolvedPath, SandboxCfg
 
 _env : Env = {
     "USER": "passthrough",
@@ -67,7 +67,7 @@ _bash = (
 _mapping = {"claude" : _claude, "claude2": _claude2, "bash" : _bash}
 
 #TODO: When is this initialized?
-val: dict[str, SandboxCfg] = {
+val: ConfigDict = {
     k: SandboxCfg(*v, _allows_fs, _allows_net, _env, _sb_hatch)
     for k, v in _mapping.items()
 }

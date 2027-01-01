@@ -1,9 +1,12 @@
 #!/usr/bin/env -S uv run
 import argparse
+import importlib
 import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Never, cast
+
+from this_dir import this_dir
 
 
 @dataclass(frozen=True)
@@ -123,10 +126,35 @@ def exec_cfg(inp: SandboxCfg) -> Never:
 # Also, processes seem to be able to probe the existence of directories. (cd xxx might fail or succeed) 
     # Can we prevent this? or is it something we're stuck with?
 
+ConfigDict = dict[str, SandboxCfg]
 
-def get_configs() -> dict[str, SandboxCfg]:
-    from configs.test import val  # TODO: This is a hack
-    return val
+def get_configs() -> ConfigDict:
+    """Loads configurations from the configuration directory.
+    python files that don't start with _ are sourced, and are assumed to define a `val` member.
+    Audit those files carefully."""
+
+    config_dir = 'configs'
+    config_dir_path = this_dir / config_dir
+
+    def modules() -> list[str]:
+        ret: list[str] = []
+        for p in config_dir_path.glob('*.py'):
+            p_st = p.stem
+            if p_st.startswith('_'): continue #For sharing configuration
+            ret.append(f'{config_dir}.{p_st}')
+        return ret
+
+    ret: ConfigDict = {}
+
+    for mod_str in modules():
+        mod = importlib.import_module(mod_str)
+        mod_cfgs = cast(ConfigDict, mod.val) # TODO: Maybe actually do a runtime check?
+
+        for k, v in mod_cfgs.items():
+            if k in ret:
+                raise RuntimeError(f"Configuration {k} is repeated in {mod}!")
+            ret[k] = v
+    return ret
 
 def main():
     cfgs = get_configs()
